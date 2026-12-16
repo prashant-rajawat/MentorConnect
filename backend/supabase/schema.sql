@@ -1,0 +1,10 @@
+-- MentorConnect Existing Supabase Schema Reference
+-- Tables already configured in Supabase:
+-- 1. public.profiles (id, role, display_name, bio, avatar_url, timezone, skills, created_at, updated_at)
+-- 2. public.mentorship_sessions (id, mentor_id, student_id, title, description, scheduled_start, scheduled_end, status, created_at, updated_at)
+-- 3. public.session_participants (id, session_id, user_id, participant_role, joined_at, left_at, created_at)
+-- 4. public.session_messages (id, session_id, sender_id, message_type, content, metadata, created_at)
+-- 5. public.session_code (session_id, language, code, updated_by, updated_at)
+--
+-- Note: Profiles are automatically created by the existing auth.users database trigger
+-- reading raw_user_meta_data->>'role'.

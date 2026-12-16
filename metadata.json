@@ -1,0 +1,6 @@
+{
+  "name": "MentorConnect",
+  "description": "A 1-on-1 Mentor–Student Mentorship Platform featuring shared code workspaces, live video sessions, and real-time chat.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
