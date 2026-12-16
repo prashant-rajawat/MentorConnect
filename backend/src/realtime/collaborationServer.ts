@@ -4,7 +4,7 @@ import type { Server as HttpServer } from 'node:http';
 import { Server as SocketIOServer, type Socket } from 'socket.io';
 import * as Y from 'yjs';
 import type { CodeLanguage, Database } from '../../../src/types/database';
-import { loadBackendEnv } from '../config/env';
+import { isOriginAllowed, loadBackendEnv } from '../config/env';
 import {
   createUserScopedSupabaseClient,
   dispatchNotification,
@@ -81,7 +81,6 @@ function toPublicPeerInfo(entry: CallRoomEntry): CallPeerInfo {
 
 export function attachCollaborationServer(httpServer: HttpServer) {
   const env = loadBackendEnv();
-  const allowedOrigins = new Set(env.allowedOrigins);
 
   const io = new SocketIOServer<
     ClientToServerEvents,
@@ -89,17 +88,11 @@ export function attachCollaborationServer(httpServer: HttpServer) {
     InterServerEvents,
     SocketData
   >(httpServer, {
+    allowEIO3: false,
+    maxHttpBufferSize: 1e6,
     cors: {
       origin: (origin, callback) => {
-        if (!origin || env.clientOrigin === '*' || allowedOrigins.has(origin)) {
-          callback(null, true);
-          return;
-        }
-        if (
-          origin.startsWith('http://localhost:') ||
-          origin.startsWith('https://localhost:') ||
-          origin.endsWith('.run.app')
-        ) {
+        if (!origin || isOriginAllowed(origin, env)) {
           callback(null, true);
           return;
         }
@@ -107,7 +100,7 @@ export function attachCollaborationServer(httpServer: HttpServer) {
       },
       credentials: true,
     },
-    pingInterval: 20000,
+    pingInterval: 25000,
     pingTimeout: 20000,
   });
 

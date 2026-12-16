@@ -11,7 +11,7 @@ import { validateResetPasswordForm, type ValidationErrors } from '../lib/validat
 
 export function ResetPasswordPage() {
   const navigate = useNavigate();
-  const { updatePassword, session, profile, isSupabaseConfigured } = useAuth();
+  const { updatePassword, session, profile, loading, isSupabaseConfigured } = useAuth();
 
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -70,6 +70,10 @@ export function ResetPasswordPage() {
             title="Supabase Authentication is not configured"
             description="Password updates require a valid Supabase recovery session."
           />
+        ) : loading ? (
+          <div className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600">
+            Verifying your password recovery session...
+          </div>
         ) : !session ? (
           <ConfigurationNotice
             title="Recovery session required"

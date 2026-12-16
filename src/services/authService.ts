@@ -1,3 +1,4 @@
+import { getAppOrigin } from '../lib/runtimeConfig';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import type { AuthResult, LoginCredentials, RegisterPayload } from '../types/auth';
 import type { Database } from '../types/database';
@@ -98,7 +99,7 @@ export const authService = {
       email: payload.email.trim(),
       password: payload.password,
       options: {
-        emailRedirectTo: `${window.location.origin}/login`,
+        emailRedirectTo: `${getAppOrigin()}/login`,
         data: {
           role: payload.role,
           display_name: payload.displayName.trim(),
@@ -145,7 +146,7 @@ export const authService = {
     }
 
     const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-      redirectTo: `${window.location.origin}/reset-password`,
+      redirectTo: `${getAppOrigin()}/reset-password`,
     });
 
     if (error) {

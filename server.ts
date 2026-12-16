@@ -2,12 +2,16 @@ import fs from 'node:fs';
 import path from 'node:path';
 import express from 'express';
 import { ensureBackendEnvLoaded } from './backend/src/config/env';
-import { createBackendServer } from './backend/src/server';
+import {
+  attachBackendErrorHandler,
+  createBackendServer,
+  registerGracefulShutdown,
+} from './backend/src/server';
 
 ensureBackendEnvLoaded();
 
 async function startServer() {
-  const { app, httpServer } = createBackendServer();
+  const { app, httpServer, io } = createBackendServer();
   const port = Number(process.env.PORT ?? 3000);
 
   // Return structured JSON 404 for unknown /api/* routes instead of falling through to SPA HTML
@@ -35,6 +39,9 @@ async function startServer() {
       res.sendFile(path.join(distDir, 'index.html'));
     });
   }
+
+  attachBackendErrorHandler(app);
+  registerGracefulShutdown(httpServer, io);
 
   httpServer.listen(Number.isFinite(port) ? port : 3000, '0.0.0.0', () => {
     console.log(

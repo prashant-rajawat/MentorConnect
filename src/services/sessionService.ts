@@ -1,3 +1,4 @@
+import { getApiBaseUrl } from '../lib/runtimeConfig';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import type { Database } from '../types/database';
 import type {
@@ -31,14 +32,6 @@ function mapSessionRow(
     mentor: profilesById[row.mentor_id] ?? null,
     student: profilesById[row.student_id] ?? null,
   };
-}
-
-function getApiBaseUrl(): string {
-  const configured = import.meta.env.VITE_API_URL?.trim() ?? '';
-  if (configured.length > 0) {
-    return configured.replace(/\/$/, '');
-  }
-  return '';
 }
 
 function assertValidTimeRange(scheduledStart: string, scheduledEnd: string) {

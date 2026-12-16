@@ -1,10 +1,6 @@
+import { getApiBaseUrl } from '../lib/runtimeConfig';
 import type { MentorshipRequest } from '../types/session';
 import type { UserProfile } from '../types/user';
-
-function getApiBaseUrl(): string {
-  const configured = import.meta.env.VITE_API_URL?.trim() ?? '';
-  return configured ? configured.replace(/\/$/, '') : '';
-}
 
 export class MigrationRequiredError extends Error {
   readonly migrationFile: string;

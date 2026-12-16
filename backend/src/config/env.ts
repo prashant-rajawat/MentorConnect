@@ -31,6 +31,8 @@ export interface WebRtcConfigResult {
 }
 
 export interface BackendEnvConfig {
+  nodeEnv: string;
+  isProduction: boolean;
   port: number;
   clientOrigin: string;
   allowedOrigins: string[];
@@ -52,6 +54,10 @@ function parseCommaList(raw: string | undefined): string[] {
     .filter((entry) => entry.length > 0);
 }
 
+function normalizeOrigin(origin: string): string {
+  return origin.trim().replace(/\/+$/, '');
+}
+
 function isSafeExecutionEndpoint(rawUrl: string): boolean {
   if (!rawUrl) return false;
   try {
@@ -60,7 +66,7 @@ function isSafeExecutionEndpoint(rawUrl: string): boolean {
       return false;
     }
     const host = parsed.hostname.toLowerCase();
-    // Block cloud metadata IP & common private ranges to prevent SSRF via misconfiguration
+    // Block cloud metadata IP & link-local addresses to prevent SSRF via misconfiguration
     if (
       host === '169.254.169.254' ||
       host === 'metadata.google.internal' ||
@@ -111,15 +117,29 @@ export function loadWebRtcIceConfig(): WebRtcConfigResult {
 export function loadBackendEnv(): BackendEnvConfig {
   ensureBackendEnvLoaded();
 
-  const port = Number(process.env.PORT ?? 4000);
-  const clientOrigin = (process.env.CLIENT_ORIGIN ?? 'http://localhost:3000').trim();
-  const allowedOrigins = Array.from(
-    new Set([
-      ...parseCommaList(clientOrigin),
-      ...(process.env.APP_URL ? [process.env.APP_URL.trim()] : []),
-      'http://localhost:3000',
-    ])
-  ).filter(Boolean);
+  const nodeEnv = (process.env.NODE_ENV ?? 'development').trim() || 'development';
+  const isProduction = nodeEnv === 'production';
+  const parsedPort = Number(process.env.PORT ?? 3000);
+  const port = Number.isFinite(parsedPort) && parsedPort > 0 ? parsedPort : 3000;
+
+  const rawClientOrigin = (process.env.CLIENT_ORIGIN ?? '').trim();
+  const rawCorsAllowed = (process.env.CORS_ALLOWED_ORIGINS ?? '').trim();
+  const appUrl = (process.env.APP_URL ?? '').trim();
+
+  const configuredOrigins = [
+    ...parseCommaList(rawClientOrigin),
+    ...parseCommaList(rawCorsAllowed),
+    ...(appUrl ? [appUrl] : []),
+  ]
+    .filter((entry) => entry !== '*')
+    .map(normalizeOrigin)
+    .filter(Boolean);
+
+  if (!isProduction) {
+    configuredOrigins.push('http://localhost:3000');
+  }
+
+  const allowedOrigins = Array.from(new Set(configuredOrigins));
 
   const supabaseUrl = (process.env.SUPABASE_URL ?? process.env.VITE_SUPABASE_URL ?? '').trim();
   const supabaseAnonKey = (
@@ -134,8 +154,10 @@ export function loadBackendEnv(): BackendEnvConfig {
   const codeExecutionApiKey = (process.env.CODE_EXECUTION_API_KEY ?? '').trim();
 
   return {
-    port: Number.isFinite(port) ? port : 4000,
-    clientOrigin,
+    nodeEnv,
+    isProduction,
+    port,
+    clientOrigin: rawClientOrigin || (isProduction ? '' : 'http://localhost:3000'),
     allowedOrigins,
     supabaseUrl,
     supabaseAnonKey,
@@ -149,4 +171,58 @@ export function loadBackendEnv(): BackendEnvConfig {
     codeExecutionApiKey,
     isCodeExecutionConfigured: codeExecutionApiUrl.length > 0,
   };
+}
+
+export function isOriginAllowed(origin: string | undefined, env: BackendEnvConfig): boolean {
+  if (!origin) return false;
+  const normalized = normalizeOrigin(origin);
+
+  if (env.allowedOrigins.includes(normalized)) {
+    return true;
+  }
+
+  // Allow local development and hosted preview origins without opening production wildcards
+  if (!env.isProduction) {
+    if (env.clientOrigin === '*') {
+      return true;
+    }
+    if (
+      normalized.startsWith('http://localhost:') ||
+      normalized.startsWith('https://localhost:') ||
+      normalized.startsWith('http://127.0.0.1:')
+    ) {
+      return true;
+    }
+  }
+
+  if (normalized.endsWith('.run.app') && normalized.startsWith('https://')) {
+    return true;
+  }
+
+  return false;
+}
+
+export function logProductionConfigWarnings(env: BackendEnvConfig): void {
+  if (!env.isProduction) return;
+
+  if (!env.isSupabaseAuthConfigured) {
+    console.warn(
+      '[mentorconnect-backend] Warning: SUPABASE_URL and SUPABASE_ANON_KEY (or SUPABASE_SERVICE_ROLE_KEY) are not configured.'
+    );
+  }
+  if (env.clientOrigin === '*') {
+    console.warn(
+      '[mentorconnect-backend] Warning: Wildcard CLIENT_ORIGIN="*" is ignored in production. Set explicit HTTPS origins in CLIENT_ORIGIN or CORS_ALLOWED_ORIGINS.'
+    );
+  } else if (env.allowedOrigins.length === 0) {
+    console.warn(
+      '[mentorconnect-backend] Warning: No production CORS origins configured. Set CLIENT_ORIGIN or CORS_ALLOWED_ORIGINS to your deployed frontend URL.'
+    );
+  }
+  const rtcConfig = loadWebRtcIceConfig();
+  if (!rtcConfig.turnConfigured) {
+    console.warn(
+      '[mentorconnect-backend] Notice: WEBRTC_TURN_URLS / WEBRTC_TURN_USERNAME / WEBRTC_TURN_CREDENTIAL are not set. Direct P2P calls across strict NATs may require TURN.'
+    );
+  }
 }

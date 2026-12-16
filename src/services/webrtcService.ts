@@ -12,6 +12,7 @@ import type {
   RemotePeerState,
   RtcConfigResponse,
 } from '../types/workspace';
+import { getApiBaseUrl } from '../lib/runtimeConfig';
 import {
   acquireSessionSocket,
   releaseSessionSocket,
@@ -68,14 +69,6 @@ function mapMediaDeviceError(error: unknown): string {
     return error.message;
   }
   return 'Unable to access your camera or microphone.';
-}
-
-function getApiBaseUrl(): string {
-  const configured = import.meta.env.VITE_API_URL?.trim() ?? '';
-  if (configured.length > 0) {
-    return configured.replace(/\/$/, '');
-  }
-  return '';
 }
 
 async function fetchSessionRtcConfig(

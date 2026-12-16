@@ -3,6 +3,7 @@ import type {
   ClientToServerEvents,
   ServerToClientEvents,
 } from '../../backend/src/realtime/socketContracts';
+import { getSocketBaseUrl } from '../lib/runtimeConfig';
 import { supabase } from '../lib/supabase';
 
 export type AppSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
@@ -24,14 +25,7 @@ const sessionSockets = new Map<string, ManagedSocketEntry>();
 let userNotificationSocket: ManagedSocketEntry | null = null;
 
 export function getCollaborationSocketUrl(): string {
-  const configured = import.meta.env.VITE_SOCKET_URL?.trim() ?? '';
-  if (configured.length > 0) {
-    return configured;
-  }
-  if (typeof window !== 'undefined') {
-    return window.location.origin;
-  }
-  return 'http://localhost:3000';
+  return getSocketBaseUrl();
 }
 
 function createAuthenticatedSocket(entry: ManagedSocketEntry): AppSocket {
